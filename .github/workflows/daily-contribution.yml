@@ -1,0 +1,42 @@
+name: Daily contribution
+
+on:
+  schedule:
+    - cron: "30 14 * * *" # 20:00 Asia/Kolkata (GitHub schedules use UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-contribution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  add-contribution:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Append today's entry and push
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          entry="Contribution: $(TZ=Asia/Kolkata date '+%Y-%m-%d') 20:00"
+
+          if grep -Fqx -- "$entry" README.md; then
+            echo "Entry already exists: $entry"
+            exit 0
+          fi
+
+          printf '\n%s\n' "$entry" >> README.md
+
+          # Reuse the identity already associated with this repository's commits.
+          git config user.name "$(git log -1 --format='%an')"
+          git config user.email "$(git log -1 --format='%ae')"
+
+          git add README.md
+          git commit -m "$entry"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
